@@ -137,7 +137,7 @@ async function runPipeline(input, onStep) {
 
 Rules:
 - "keywords": Return exactly 10 keywords ranked by relevance (score 0.0 to 1.0), most relevant first.
-- "domains": Detect research domains from these categories: Natural Language Processing, Machine Learning, Computer Vision, Healthcare & Biomedical, Privacy & Security, Graph & Knowledge, Speech & Audio, Robotics, Information Retrieval, Software Engineering. Include only relevant ones. "hits" = confidence 1-10, "evidence" = up to 3 matching phrases from the text.
+- "domains": Detect research domains from these categories: Education & Social Science, Linguistics & Language Studies, Natural Language Processing, Machine Learning, Computer Vision, Healthcare & Biomedical, Privacy & Security, Graph & Knowledge, Speech & Audio, Robotics & Control, Information Retrieval, Software Engineering. Include only relevant ones. "hits" = confidence 1-10, "evidence" = up to 3 matching phrases from the text.
 - "methods": List specific techniques/algorithms mentioned (e.g. "attention mechanism", "fine-tuning", "contrastive learning"). Max 8.
 - "datasets": List any benchmark datasets mentioned (e.g. "ImageNet", "SQuAD", "GLUE"). Max 6.
 - If no methods/datasets found, return empty arrays.

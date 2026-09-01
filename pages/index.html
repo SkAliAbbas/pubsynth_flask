@@ -241,11 +241,32 @@
         </div>
       </div>
     </div>
+
+    <!-- ML Pipeline Section -->
+    <div class="result-section" id="ml-panel" style="background: linear-gradient(135deg, #f5f5f5 0%, #fafafa 100%); border: 1px solid #e0e0e0; margin-top: 40px;">
+      <div class="result-header" style="background: linear-gradient(135deg, #4a8c65 0%, #2b5c3f 100%); border-bottom: none;">
+        <span class="result-label" style="color: white; letter-spacing: 1px;">🤖 LOCAL ML FEATURES (NEW)</span>
+        <span style="background: #2ecc71; color: white; padding: 4px 10px; border-radius: 100px; font-size: 9px; font-family: monospace; font-weight: bold;">EXPERIMENTAL</span>
+      </div>
+      <div class="result-body">
+        <p style="color: #666; font-size: 13px; margin-bottom: 20px; line-height: 1.6;">
+          <strong>New AI Features:</strong> Summarize papers offline using BART, extract key entities (authors, institutions), and classify by research domain — all without API calls!
+        </p>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+          <button class="btn btn-primary btn-sm" onclick="testMLSummarize()" style="background: #4a8c65; border: none;">📝 ML Summarize</button>
+          <button class="btn btn-primary btn-sm" onclick="testMLEntities()" style="background: #5a9c75; border: none;">🏷️ Extract Entities</button>
+          <button class="btn btn-primary btn-sm" onclick="testMLClassify()" style="background: #6aac85; border: none;">🎯 Classify Paper</button>
+          <button class="btn btn-primary btn-sm" onclick="testMLFull()" style="background: #7abc95; border: none;">📊 Full Analysis</button>
+        </div>
+        <div id="ml-output" style="background: #f9f9f9; padding: 15px; border-radius: 8px; border: 1px solid #e0e0e0; display: none; margin-top: 15px; font-size: 12px; max-height: 300px; overflow-y: auto; font-family: monospace;"></div>
+        <div id="ml-status" style="color: #666; font-size: 11px; margin-top: 10px; text-align: center;"></div>
+      </div>
+    </div>
   </div>
 </main>
 
 <footer>
-  <span class="footer-text">PubSynth · AI-Powered Summarizer · Final Year B.Tech IT</span>
+  <span class="footer-text">PubSynth · AI-Powered Summarizer · Mini Project B.Tech IT</span>
 </footer>
 
 <script src="../js/nlp.js"></script>
@@ -450,6 +471,179 @@ function getSummaryText(){
 function copySummary(){const t=getSummaryText();if(!t){helpers.showToast('Run summarizer first','!');return;}navigator.clipboard.writeText(t).then(()=>helpers.showToast('Copied!','OK'));}
 function downloadTxt(){const t=getSummaryText();if(!t){helpers.showToast('Run summarizer first','!');return;}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='pubsynth_summary.txt';a.click();helpers.showToast('Downloaded','OK');}
 function printReport(){const t=getSummaryText();if(!t){helpers.showToast('Run summarizer first','!');return;}const w=window.open('','_blank');w.document.write(`<html><head><title>PubSynth Summary</title><style>body{font-family:Georgia,serif;max-width:740px;margin:60px auto;color:#1c1916;font-size:15px;line-height:1.8;}pre{font-family:inherit;white-space:pre-wrap;}</style></head><body><pre>${helpers.escapeHtml(t)}</pre></body></html>`);w.document.close();w.print();}
+
+/* ── ML Pipeline Functions ───────────── */
+function showMLOutput(text) {
+  const output = document.getElementById('ml-output');
+  output.innerHTML = text;
+  output.style.display = 'block';
+  output.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function setMLStatus(text) {
+  document.getElementById('ml-status').textContent = text;
+}
+
+async function testMLSummarize() {
+  const text = document.getElementById('inp-text').value.trim();
+  if (!text) {
+    helpers.showToast('Please paste text first', '!');
+    return;
+  }
+  
+  setMLStatus('⏳ Generating summary with Local ML...');
+  try {
+    const response = await fetch('/api/ml/summarize', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, max_length: 150, min_length: 50 })
+    });
+    
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const result = await response.json();
+    
+    if (result.error) {
+      showMLOutput(`❌ Error: ${result.error}`);
+    } else {
+      const modelTitle = result.model && result.model.includes('bart') ? '📝 BART Neural Summary:' : '📝 Local ML Summary (TF-ISF):';
+      showMLOutput(`<strong>${modelTitle}</strong><br><br><p style="line-height:1.7; margin:0;">${helpers.escapeHtml(result.summary_text || 'No summary generated')}</p><br><small style="color:#888;">Engine / Model: <code>${result.model}</code></small>`);
+    }
+    setMLStatus('✓ Done');
+  } catch(err) {
+    showMLOutput(`❌ Error: ${err.message}`);
+    setMLStatus('❌ Failed');
+  }
+}
+
+async function testMLEntities() {
+  const text = document.getElementById('inp-text').value.trim();
+  if (!text) {
+    helpers.showToast('Please paste text first', '!');
+    return;
+  }
+  
+  setMLStatus('⏳ Extracting entities...');
+  try {
+    const response = await fetch('/api/ml/ner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    });
+    
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const result = await response.json();
+    
+    if (result.error) {
+      showMLOutput(`❌ Error: ${result.error}`);
+    } else {
+      let html = '<strong>🏷️ Extracted Entities:</strong><br><br>';
+      const entries = Object.entries(result.entities || {});
+      if (entries.length === 0) {
+        html += '<p style="color:#888;">No entities detected in this snippet.</p>';
+      } else {
+        for (const [label, items] of entries) {
+          html += `<strong>${label}:</strong> ${items.map(it => helpers.escapeHtml(it)).join(', ')}<br>`;
+        }
+      }
+      html += `<br><small style="color:#888;">Total: ${result.total_count || 0} entities &middot; Engine: <code>${result.model}</code></small>`;
+      showMLOutput(html);
+    }
+    setMLStatus('✓ Done');
+  } catch(err) {
+    showMLOutput(`❌ Error: ${err.message}`);
+    setMLStatus('❌ Failed');
+  }
+}
+
+async function testMLClassify() {
+  const text = document.getElementById('inp-text').value.trim();
+  if (!text) {
+    helpers.showToast('Please paste text first', '!');
+    return;
+  }
+  
+  setMLStatus('⏳ Classifying research domain...');
+  try {
+    const response = await fetch('/api/ml/classify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    });
+    
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const result = await response.json();
+    
+    if (result.error) {
+      showMLOutput(`❌ Error: ${result.error}`);
+    } else {
+      let html = '<strong>🎯 Research Domain Classification:</strong><br><br>';
+      const labels = result.labels || [];
+      const scores = result.scores || [];
+      labels.forEach((label, i) => {
+        const pct = ((scores[i] || 0) * 100).toFixed(1);
+        html += `&bull; ${label}: <strong>${pct}%</strong><br>`;
+      });
+      html += `<br><small style="color:#888;">Engine / Model: <code>${result.model}</code></small>`;
+      showMLOutput(html);
+    }
+    setMLStatus('✓ Done');
+  } catch(err) {
+    showMLOutput(`❌ Error: ${err.message}`);
+    setMLStatus('❌ Failed');
+  }
+}
+
+async function testMLFull() {
+  const text = document.getElementById('inp-text').value.trim();
+  if (!text) {
+    helpers.showToast('Please paste text first', '!');
+    return;
+  }
+  
+  setMLStatus('⏳ Running complete analysis pipeline...');
+  try {
+    const response = await fetch('/api/ml/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    });
+    
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const result = await response.json();
+    
+    if (result.error) {
+      showMLOutput(`❌ Error: ${result.error}`);
+    } else {
+      let html = '<strong>📊 COMPLETE RESEARCH PAPER ANALYSIS:</strong><br><br>';
+      
+      html += '<strong>1. Executive Summary:</strong><br>';
+      html += result.summary?.summary_text ? `<p style="line-height:1.6; margin:6px 0;">${helpers.escapeHtml(result.summary.summary_text)}</p>` : '(none)<br>';
+      
+      html += '<br><strong>2. Named Entities:</strong><br>';
+      const entEntries = Object.entries(result.entities?.entities || {});
+      if (entEntries.length === 0) {
+        html += '<span style="color:#888;">(none detected)</span><br>';
+      } else {
+        for (const [label, items] of entEntries) {
+          html += `<strong>${label}:</strong> ${items.map(it => helpers.escapeHtml(it)).join(', ')}<br>`;
+        }
+      }
+      
+      html += '<br><strong>3. Predicted Research Domain:</strong><br>';
+      const labels = result.classification?.labels || [];
+      const scores = result.classification?.scores || [];
+      labels.forEach((label, i) => {
+        html += `&bull; ${label}: <strong>${((scores[i] || 0) * 100).toFixed(1)}%</strong><br>`;
+      });
+      
+      showMLOutput(html);
+    }
+    setMLStatus('✓ Done');
+  } catch(err) {
+    showMLOutput(`❌ Error: ${err.message}`);
+    setMLStatus('❌ Failed');
+  }
+}
 
 /* ── Init ────────────────────────────── */
 updateSettingsBtn();
